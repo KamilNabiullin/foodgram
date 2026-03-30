@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: foodgram
+  labels:
+    app: foodgram
+    component: frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: foodgram
+      component: frontend
+  template:
+    metadata:
+      labels:
+        app: foodgram
+        component: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: kamilnabiullin/foodgram-frontend:latest
+          ports:
+            - containerPort: 80

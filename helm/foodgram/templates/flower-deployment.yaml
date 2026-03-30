@@ -1,0 +1,36 @@
+{{- if and .Values.flower.enabled .Values.celery.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "foodgram.flowerFullname" . }}
+  namespace: {{ include "foodgram.namespace" . }}
+  labels:
+    {{- include "foodgram.labels" . | nindent 4 }}
+    component: flower
+spec:
+  replicas: {{ .Values.flower.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "foodgram.componentLabels" (dict "component" "flower" "Values" .Values "Release" .Release "Chart" .Chart) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "foodgram.componentLabels" (dict "component" "flower" "Values" .Values "Release" .Release "Chart" .Chart) | nindent 8 }}
+    spec:
+      containers:
+        - name: flower
+          image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          command:
+            {{- toYaml .Values.flower.command | nindent 12 }}
+          args:
+            {{- toYaml .Values.flower.args | nindent 12 }}
+          envFrom:
+            {{- include "foodgram.envFrom" . | nindent 12 }}
+          env:
+            {{- include "foodgram.sharedEnv" . | nindent 12 }}
+            - name: FLOWER_BASIC_AUTH
+              value: {{ .Values.flower.basicAuth | quote }}
+          ports:
+            - containerPort: {{ .Values.flower.service.targetPort }}
+{{- end }}

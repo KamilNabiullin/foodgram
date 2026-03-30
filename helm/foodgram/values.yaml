@@ -1,0 +1,199 @@
+namespace:
+  name: foodgram
+  create: true
+
+global:
+  foodgramSecretName: ""
+  foodgramDbConfigmapName: ""
+
+commonLabels:
+  app: foodgram
+
+frontend:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: kamilnabiullin/foodgram-frontend
+    tag: latest
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 80
+    targetPort: 80
+
+backend:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: kamilnabiullin/foodgram-backend
+    tag: latest
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 8000
+    targetPort: 8000
+  command:
+    - gunicorn
+  args:
+    - --bind
+    - 0.0.0.0:8000
+    - foodgram.wsgi:application
+  config:
+    DEBUG: "False"
+    ALLOWED_HOSTS: "*,foodgram.local,localhost,127.0.0.1"
+    CSRF_TRUSTED_ORIGINS: "https://foodgram.local,http://foodgram.local,http://localhost,http://127.0.0.1"
+    DB_ENGINE: django.db.backends.postgresql
+    DB_PORT: "5432"
+    TASK_RESULTS_DIR: data/task_results
+    WEATHER_API_BASE_URL: https://api.open-meteo.com/v1
+    CURRENCY_API_BASE_URL: https://api.frankfurter.app
+  env: []
+  envFromSecrets: []
+
+celery:
+  enabled: true
+  replicaCount: 1
+  command:
+    - celery
+  args:
+    - -A
+    - foodgram
+    - worker
+    - --loglevel=info
+    - -Q
+    - weather,currency
+  brokerHost: rabbitmq
+  brokerPort: "5672"
+  brokerUrl: ""
+  resultBackend: rpc://
+  queues:
+    - weather
+    - currency
+
+flower:
+  enabled: true
+  replicaCount: 1
+  command:
+    - celery
+  args:
+    - -A
+    - foodgram
+    - flower
+    - --port=5555
+  service:
+    type: ClusterIP
+    port: 5555
+    targetPort: 5555
+  ingress:
+    enabled: true
+    className: nginx
+    host: flower.local
+    path: /
+  basicAuth: ""
+
+rabbitmq:
+  host: rabbitmq
+  port: "5672"
+  managementPort: "15672"
+  username: foodgram
+  password: foodgrampassword
+  vhost: /
+  exchange: foodgram.tasks
+
+redis:
+  host: redis
+  port: "6379"
+  password: foodgram-redis-password
+  db: "0"
+  ttlDefault: "300"
+  ttlWeather: "1800"
+  ttlCurrency: "3600"
+  ttlRecipeDetail: "300"
+  ttlRecipeList: "120"
+
+nginx:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: nginx
+    tag: 1.23-alpine
+    pullPolicy: IfNotPresent
+  service:
+    type: NodePort
+    port: 80
+    targetPort: 80
+    nodePort: 30080
+  config:
+    serverName: _
+
+secrets:
+  create: true
+  existingSecret: ""
+  data:
+    SECRET_KEY: change-me
+    POSTGRES_DB: foodgram
+    POSTGRES_USER: foodgram_user
+    POSTGRES_PASSWORD: foodgram_password
+    RABBITMQ_USER: foodgram
+    RABBITMQ_PASSWORD: foodgrampassword
+    REDIS_PASSWORD: foodgram-redis-password
+
+dbConfig:
+  POSTGRES_PORT: "5432"
+
+migrations:
+  enabled: true
+  backoffLimit: 3
+
+cronjob:
+  enabled: true
+  schedule: "0 */6 * * *"
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+  host: foodgram.local
+  paths:
+    - /api
+    - /admin
+    - /media
+    - /static
+    - /
+
+tls:
+  enabled: true
+  create: true
+  secretName: foodgram-tls
+  crt: |
+    -----BEGIN CERTIFICATE-----
+    placeholder-cert
+    -----END CERTIFICATE-----
+  key: |
+    -----BEGIN PRIVATE KEY-----
+    placeholder-key
+    -----END PRIVATE KEY-----
+
+postgres:
+  enabled: true
+  nameOverride: postgres
+  image:
+    repository: postgres
+    tag: 14-alpine
+    pullPolicy: IfNotPresent
+  service:
+    port: 5432
+  persistence:
+    pv:
+      enabled: true
+      name: postgres-pv
+      size: 1Gi
+      accessMode: ReadWriteOnce
+      reclaimPolicy: Retain
+      hostPath: /data/foodgram/postgres
+    pvc:
+      enabled: true
+      name: postgres-pvc
+      size: 1Gi
+      accessMode: ReadWriteOnce

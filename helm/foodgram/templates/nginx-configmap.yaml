@@ -1,0 +1,56 @@
+{{- if .Values.nginx.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "foodgram.nginxConfigmapName" . }}
+  namespace: {{ include "foodgram.namespace" . }}
+  labels:
+    {{- include "foodgram.labels" . | nindent 4 }}
+    component: nginx
+data:
+  default.conf: |
+    server {
+      listen 80;
+      server_name {{ .Values.nginx.config.serverName }};
+
+      location /static/ {
+        proxy_pass http://{{ include "foodgram.backendFullname" . }}:{{ .Values.backend.service.port }};
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+      }
+
+      location /media/ {
+        proxy_pass http://{{ include "foodgram.backendFullname" . }}:{{ .Values.backend.service.port }};
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+      }
+
+      location /api/ {
+        proxy_pass http://{{ include "foodgram.backendFullname" . }}:{{ .Values.backend.service.port }};
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+      }
+
+      location /admin/ {
+        proxy_pass http://{{ include "foodgram.backendFullname" . }}:{{ .Values.backend.service.port }};
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+      }
+
+      location / {
+        proxy_pass http://{{ include "foodgram.frontendFullname" . }}:{{ .Values.frontend.service.port }};
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+      }
+    }
+{{- end }}

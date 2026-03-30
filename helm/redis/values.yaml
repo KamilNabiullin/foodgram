@@ -1,0 +1,24 @@
+nameOverride: redis
+fullnameOverride: ""
+
+image:
+  repository: redis/redis-stack-server
+  tag: latest
+  pullPolicy: IfNotPresent
+
+replicaCount: 1
+
+service:
+  headlessPort: 6379
+  loadBalancerPort: 6379
+  type: LoadBalancer
+
+persistence:
+  enabled: true
+  size: 1Gi
+  accessMode: ReadWriteOnce
+
+secret:
+  create: true
+  existingSecret: ""
+  password: changeme-redis-password

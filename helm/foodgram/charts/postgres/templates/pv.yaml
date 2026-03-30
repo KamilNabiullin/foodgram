@@ -1,0 +1,16 @@
+{{- if .Values.persistence.pv.enabled }}
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ .Values.persistence.pv.name }}
+  labels:
+    {{- include "postgres.labels" . | nindent 4 }}
+spec:
+  capacity:
+    storage: {{ .Values.persistence.pv.size }}
+  accessModes:
+    - {{ .Values.persistence.pv.accessMode }}
+  persistentVolumeReclaimPolicy: {{ .Values.persistence.pv.reclaimPolicy }}
+  hostPath:
+    path: {{ .Values.persistence.pv.hostPath }}
+{{- end }}

@@ -1,0 +1,17 @@
+{{- if .Values.backend.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "foodgram.backendFullname" . }}
+  namespace: {{ include "foodgram.namespace" . }}
+  labels:
+    {{- include "foodgram.labels" . | nindent 4 }}
+    component: backend
+spec:
+  type: {{ .Values.backend.service.type }}
+  selector:
+    {{- include "foodgram.componentLabels" (dict "component" "backend" "Values" .Values "Release" .Release "Chart" .Chart) | nindent 4 }}
+  ports:
+    - port: {{ .Values.backend.service.port }}
+      targetPort: {{ .Values.backend.service.targetPort }}
+{{- end }}

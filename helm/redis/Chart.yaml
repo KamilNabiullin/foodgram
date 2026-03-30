@@ -1,0 +1,6 @@
+apiVersion: v2
+name: redis
+description: Local educational Redis chart for Foodgram
+version: 0.1.0
+appVersion: "7"
+type: application

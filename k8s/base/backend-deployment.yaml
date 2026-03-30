@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: foodgram
+  labels:
+    app: foodgram
+    component: backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: foodgram
+      component: backend
+  template:
+    metadata:
+      labels:
+        app: foodgram
+        component: backend
+    spec:
+      containers:
+        - name: backend
+          image: kamilnabiullin/foodgram-backend:latest
+          command:
+            - gunicorn
+          args:
+            - --bind
+            - 0.0.0.0:8000
+            - foodgram.wsgi:application
+          envFrom:
+            - configMapRef:
+                name: backend-config
+            - secretRef:
+                name: db-secret
+          env:
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: db-secret
+                  key: POSTGRES_DB
+          ports:
+            - containerPort: 8000

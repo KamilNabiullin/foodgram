@@ -1,0 +1,20 @@
+{{- if .Values.backend.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "foodgram.backendConfigmapName" . }}
+  namespace: {{ include "foodgram.namespace" . }}
+  labels:
+    {{- include "foodgram.labels" . | nindent 4 }}
+    component: backend
+data:
+  DEBUG: {{ .Values.backend.config.DEBUG | quote }}
+  ALLOWED_HOSTS: {{ .Values.backend.config.ALLOWED_HOSTS | quote }}
+  CSRF_TRUSTED_ORIGINS: {{ .Values.backend.config.CSRF_TRUSTED_ORIGINS | quote }}
+  DB_ENGINE: {{ .Values.backend.config.DB_ENGINE | quote }}
+  DB_HOST: {{ include "foodgram.postgresServiceName" . | quote }}
+  DB_PORT: {{ .Values.backend.config.DB_PORT | quote }}
+  TASK_RESULTS_DIR: {{ .Values.backend.config.TASK_RESULTS_DIR | quote }}
+  WEATHER_API_BASE_URL: {{ .Values.backend.config.WEATHER_API_BASE_URL | quote }}
+  CURRENCY_API_BASE_URL: {{ .Values.backend.config.CURRENCY_API_BASE_URL | quote }}
+{{- end }}

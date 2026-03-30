@@ -1,0 +1,42 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: django-clearsessions
+  namespace: foodgram
+  labels:
+    app: foodgram
+    component: backend
+spec:
+  schedule: "0 */6 * * *"
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            app: foodgram
+            component: backend
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: clearsessions
+              image: kamilnabiullin/foodgram-backend:latest
+              command:
+                - sh
+                - -c
+                - >
+                  until nc -z postgres 5432;
+                  do echo "waiting for postgres";
+                  sleep 2;
+                  done;
+                  python manage.py clearsessions
+              envFrom:
+                - configMapRef:
+                    name: backend-config
+                - secretRef:
+                    name: db-secret
+              env:
+                - name: DB_NAME
+                  valueFrom:
+                    secretKeyRef:
+                      name: db-secret
+                      key: POSTGRES_DB

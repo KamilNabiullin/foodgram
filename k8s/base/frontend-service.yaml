@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-service
+  namespace: foodgram
+  labels:
+    app: foodgram
+    component: frontend
+spec:
+  selector:
+    app: foodgram
+    component: frontend
+  ports:
+    - port: 80
+      targetPort: 80

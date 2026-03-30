@@ -1,0 +1,11 @@
+auth:
+  username: foodgram
+  password: foodgrampassword
+  erlangCookie: foodgram-cookie
+
+service:
+  type: LoadBalancer
+
+ingress:
+  enabled: true
+  host: rabbitmq.local

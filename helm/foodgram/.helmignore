@@ -1,0 +1,12 @@
+# Patterns to ignore when packaging Helm chart.
+.git/
+.gitignore
+.idea/
+.vscode/
+*.swp
+*.tmp
+*.bak
+*.orig
+*.rej
+.DS_Store
+Thumbs.db

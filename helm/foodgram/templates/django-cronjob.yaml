@@ -1,0 +1,37 @@
+{{- if and .Values.cronjob.enabled .Values.backend.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "foodgram.backendFullname" . }}-clearsessions
+  namespace: {{ include "foodgram.namespace" . }}
+  labels:
+    {{- include "foodgram.labels" . | nindent 4 }}
+    component: backend
+spec:
+  schedule: {{ .Values.cronjob.schedule | quote }}
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            {{- include "foodgram.componentLabels" (dict "component" "backend" "Values" .Values "Release" .Release "Chart" .Chart) | nindent 12 }}
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: clearsessions
+              image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
+              imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+              command:
+                - sh
+                - -c
+                - >
+                  until nc -z {{ include "foodgram.postgresServiceName" . }} {{ .Values.postgres.service.port }};
+                  do echo "waiting for postgres";
+                  sleep 2;
+                  done;
+                  python manage.py clearsessions
+              envFrom:
+                {{- include "foodgram.envFrom" . | nindent 16 }}
+              env:
+                {{- include "foodgram.sharedEnv" . | nindent 16 }}
+{{- end }}

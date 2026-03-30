@@ -1,0 +1,32 @@
+{{- if and .Values.celery.enabled .Values.backend.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "foodgram.workerFullname" . }}
+  namespace: {{ include "foodgram.namespace" . }}
+  labels:
+    {{- include "foodgram.labels" . | nindent 4 }}
+    component: celery-worker
+spec:
+  replicas: {{ .Values.celery.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "foodgram.componentLabels" (dict "component" "celery-worker" "Values" .Values "Release" .Release "Chart" .Chart) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "foodgram.componentLabels" (dict "component" "celery-worker" "Values" .Values "Release" .Release "Chart" .Chart) | nindent 8 }}
+    spec:
+      containers:
+        - name: celery-worker
+          image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          command:
+            {{- toYaml .Values.celery.command | nindent 12 }}
+          args:
+            {{- toYaml .Values.celery.args | nindent 12 }}
+          envFrom:
+            {{- include "foodgram.envFrom" . | nindent 12 }}
+          env:
+            {{- include "foodgram.sharedEnv" . | nindent 12 }}
+{{- end }}

@@ -1,0 +1,24 @@
+nameOverride: postgres
+fullnameOverride: ""
+
+image:
+  repository: postgres
+  tag: 14-alpine
+  pullPolicy: IfNotPresent
+
+service:
+  port: 5432
+
+persistence:
+  pv:
+    enabled: true
+    name: postgres-pv
+    size: 1Gi
+    accessMode: ReadWriteOnce
+    reclaimPolicy: Retain
+    hostPath: /data/foodgram/postgres
+  pvc:
+    enabled: true
+    name: postgres-pvc
+    size: 1Gi
+    accessMode: ReadWriteOnce

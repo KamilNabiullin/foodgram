@@ -1,0 +1,32 @@
+global:
+  enabled: true
+
+auditStorage:
+  enabled: false
+
+injector:
+  enabled: false
+
+server:
+  standalone:
+    enabled: true
+    config: |
+      ui = true
+      listener "tcp" {
+        address = "0.0.0.0:8200"
+        tls_disable = 1
+      }
+      storage "file" {
+        path = "/vault/data"
+      }
+  dataStorage:
+    enabled: true
+    size: 1Gi
+  service:
+    type: ClusterIP
+  ingress:
+    enabled: false
+
+ui:
+  enabled: true
+  serviceType: ClusterIP

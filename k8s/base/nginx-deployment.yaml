@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx
+  namespace: foodgram
+  labels:
+    app: foodgram
+    component: nginx
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: foodgram
+      component: nginx
+  template:
+    metadata:
+      labels:
+        app: foodgram
+        component: nginx
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.23-alpine
+          ports:
+            - containerPort: 80
+          volumeMounts:
+            - name: nginx-config
+              mountPath: /etc/nginx/conf.d/default.conf
+              subPath: default.conf
+      volumes:
+        - name: nginx-config
+          configMap:
+            name: nginx-config

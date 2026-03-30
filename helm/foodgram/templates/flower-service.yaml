@@ -1,0 +1,17 @@
+{{- if and .Values.flower.enabled .Values.celery.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "foodgram.flowerFullname" . }}
+  namespace: {{ include "foodgram.namespace" . }}
+  labels:
+    {{- include "foodgram.labels" . | nindent 4 }}
+    component: flower
+spec:
+  type: {{ .Values.flower.service.type }}
+  selector:
+    {{- include "foodgram.componentLabels" (dict "component" "flower" "Values" .Values "Release" .Release "Chart" .Chart) | nindent 4 }}
+  ports:
+    - port: {{ .Values.flower.service.port }}
+      targetPort: {{ .Values.flower.service.targetPort }}
+{{- end }}

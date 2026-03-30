@@ -1,0 +1,5 @@
+{{- if .Values.flower.enabled }}
+Flower is enabled.
+Host: {{ .Values.flower.ingress.host }}
+Service: {{ include "foodgram.flowerFullname" . }}
+{{- end }}

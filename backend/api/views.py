@@ -13,37 +13,81 @@ from api.serializers import (
     TagSerializer,
     UserSubscribeSerializer,
 )
+from celery.result import AsyncResult
+from core.cached_recipe_query_service import cached_recipe_query_service
 from core.enums import Tuples, UrlQueries
 from core.services import create_shoping_list, maybe_incorrect_layout
+from core.tasks.api_tasks import fetch_currency_rates, fetch_weather
 from django.contrib.auth import get_user_model
 from django.core.handlers.wsgi import WSGIRequest
 from django.db.models import Q, QuerySet
 from django.http.response import HttpResponse
 from djoser.views import UserViewSet as DjoserUserViewSet
 from recipes.models import Carts, Favorites, Ingredient, Recipe, Tag
+from rest_framework import status
 from rest_framework.decorators import action
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.routers import APIRootView
 from rest_framework.status import HTTP_400_BAD_REQUEST
+from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet, ReadOnlyModelViewSet
 from users.models import Subscriptions
 
 User = get_user_model()
+TASK_ALIASES = {
+    "weather": fetch_weather,
+    "currency": fetch_currency_rates,
+}
 
 
 class BaseAPIRootView(APIRootView):
-    """Базовые пути API приложения."""
+    pass
+
+
+class TaskTriggerAPIView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request: Request) -> Response:
+        alias = request.data.get("alias")
+        params = request.data.get("params", {})
+
+        if alias not in TASK_ALIASES:
+            return Response(
+                {"detail": "Unsupported task alias."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not isinstance(params, dict):
+            return Response(
+                {"detail": "params must be an object."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        task = TASK_ALIASES[alias].delay(params)
+        return Response(
+            {"task_id": task.id, "status": task.status},
+            status=status.HTTP_202_ACCEPTED,
+        )
+
+
+class TaskDetailAPIView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request: Request, task_id: str) -> Response:
+        task_result = AsyncResult(task_id)
+        response = {
+            "task_id": task_id,
+            "status": task_result.status,
+        }
+        if task_result.successful():
+            response["result"] = task_result.result
+        elif task_result.failed():
+            response["error"] = str(task_result.result)
+        return Response(response)
 
 
 class UserViewSet(DjoserUserViewSet, AddDelViewMixin):
-    """Работает с пользователями.
-
-    ViewSet для работы с пользователми - вывод таковых,
-    регистрация.
-    Для авторизованных пользователей —
-    возможность подписаться на автора рецепта.
-    """
-
     pagination_class = PageLimitPagination
     permission_classes = (DjangoModelPermissions,)
     add_serializer = UserSubscribeSerializer
@@ -51,19 +95,7 @@ class UserViewSet(DjoserUserViewSet, AddDelViewMixin):
 
     @action(detail=True, permission_classes=(IsAuthenticated,))
     def subscribe(self, request: WSGIRequest, id: int | str) -> Response:
-        """Создаёт/удалет связь между пользователями.
-
-        Вызов метода через url: */user/<int:id>/subscribe/.
-
-        Args:
-            request (WSGIRequest): Объект запроса.
-            id (int):
-                id пользователя, на которого желает подписаться
-                или отписаться запрашивающий пользователь.
-
-        Returns:
-            Responce: Статус подтверждающий/отклоняющий действие.
-        """
+        pass
 
     @subscribe.mapping.post
     def create_subscribe(
@@ -81,18 +113,6 @@ class UserViewSet(DjoserUserViewSet, AddDelViewMixin):
         methods=("get",), detail=False, permission_classes=(IsAuthenticated,)
     )
     def subscriptions(self, request: WSGIRequest) -> Response:
-        """Список подписок пользоваетеля.
-
-        Вызов метода через url: */user/<int:id>/subscribtions/.
-
-        Args:
-            request (WSGIRequest): Объект запроса.
-
-        Returns:
-            Responce:
-                401 - для неавторизованного пользователя.
-                Список подписок для авторизованного пользователя.
-        """
         pages = self.paginate_queryset(
             User.objects.filter(subscribers__user=self.request.user)
         )
@@ -101,39 +121,17 @@ class UserViewSet(DjoserUserViewSet, AddDelViewMixin):
 
 
 class TagViewSet(ReadOnlyModelViewSet):
-    """Работает с тэгами.
-
-    Изменение и создание тэгов разрешено только админам.
-    """
-
     queryset = Tag.objects.all()
     serializer_class = TagSerializer
     permission_classes = (AdminOrReadOnly,)
 
 
 class IngredientViewSet(ReadOnlyModelViewSet):
-    """Работет с игридиентами.
-
-    Изменение и создание ингридиентов разрешено только админам.
-    """
-
     queryset = Ingredient.objects.all()
     serializer_class = IngredientSerializer
     permission_classes = (AdminOrReadOnly,)
 
     def get_queryset(self) -> list[Ingredient]:
-        """Получает queryset в соответствии с параметрами запроса.
-
-        Реализован поиск объектов по совпадению в начале названия,
-        также добавляются результаты по совпадению в середине.
-        При наборе названия в неправильной раскладке - латинские символы
-        преобразуются в кириллицу (для стандартной раскладки).
-        Также прописные буквы преобразуются в строчные,
-        так как все ингридиенты в базе записаны в нижнем регистре.
-
-        Returns:
-            list[Ingredient]: Список найденых ингридиентов.
-        """
         name: str = self.request.query_params.get(UrlQueries.SEARCH_ING_NAME)
         queryset = self.queryset
 
@@ -150,16 +148,6 @@ class IngredientViewSet(ReadOnlyModelViewSet):
 
 
 class RecipeViewSet(ModelViewSet, AddDelViewMixin):
-    """Работает с рецептами.
-
-    Вывод, создание, редактирование, добавление/удаление
-    в избранное и список покупок.
-    Отправка текстового файла со списком покупок.
-    Для авторизованных пользователей — возможность добавить
-    рецепт в избранное и в список покупок.
-    Изменять рецепт может только автор или админы.
-    """
-
     queryset = Recipe.objects.select_related("author")
     serializer_class = RecipeSerializer
     permission_classes = (AuthorStaffOrReadOnly,)
@@ -167,11 +155,6 @@ class RecipeViewSet(ModelViewSet, AddDelViewMixin):
     add_serializer = ShortRecipeSerializer
 
     def get_queryset(self) -> QuerySet[Recipe]:
-        """Получает queryset в соответствии с параметрами запроса.
-
-        Returns:
-            QuerySet[Recipe]: Список запрошенных объектов.
-        """
         queryset = self.queryset
 
         tags: list = self.request.query_params.getlist(UrlQueries.TAGS.value)
@@ -182,7 +165,6 @@ class RecipeViewSet(ModelViewSet, AddDelViewMixin):
         if author:
             queryset = queryset.filter(author=author)
 
-        # Следующие фильтры только для авторизованного пользователя
         if self.request.user.is_anonymous:
             return queryset
 
@@ -200,20 +182,30 @@ class RecipeViewSet(ModelViewSet, AddDelViewMixin):
 
         return queryset
 
+    def list(self, request: Request, *args, **kwargs) -> Response:
+        queryset = self.filter_queryset(self.get_queryset())
+        page = self.paginate_queryset(queryset)
+        filters = dict(sorted(request.query_params.items()))
+        if page is not None:
+            data, _ = cached_recipe_query_service.get_recipe_list_data(
+                page, self.get_serializer_class(), self.get_serializer_context(), request.query_params.get("page", 1), filters
+            )
+            return self.get_paginated_response(data)
+
+        data, _ = cached_recipe_query_service.get_recipe_list_data(
+            queryset, self.get_serializer_class(), self.get_serializer_context(), request.query_params.get("page", 1), filters
+        )
+        return Response(data)
+
+    def retrieve(self, request: Request, *args, **kwargs) -> Response:
+        data, _ = cached_recipe_query_service.get_recipe_data(
+            int(kwargs["pk"]), self.get_serializer_context()
+        )
+        return Response(data)
+
     @action(detail=True, permission_classes=(IsAuthenticated,))
     def favorite(self, request: WSGIRequest, pk: int | str) -> Response:
-        """Добавляет/удалет рецепт в `избранное`.
-
-        Вызов метода через url: */recipe/<int:pk>/favorite/.
-
-        Args:
-            request (WSGIRequest): Объект запроса.
-            pk (int):
-                id рецепта, который нужно добавить/удалить из `избранного`.
-
-        Returns:
-            Responce: Статус подтверждающий/отклоняющий действие.
-        """
+        pass
 
     @favorite.mapping.post
     def recipe_to_favorites(
@@ -231,18 +223,7 @@ class RecipeViewSet(ModelViewSet, AddDelViewMixin):
 
     @action(detail=True, permission_classes=(IsAuthenticated,))
     def shopping_cart(self, request: WSGIRequest, pk: int | str) -> Response:
-        """Добавляет/удалет рецепт в `список покупок`.
-
-        Вызов метода через url: */recipe/<int:pk>/shopping_cart/.
-
-        Args:
-            request (WSGIRequest): Объект запроса.
-            pk (int):
-                id рецепта, который нужно добавить/удалить в `корзину покупок`.
-
-        Returns:
-            Responce: Статус подтверждающий/отклоняющий действие.
-        """
+        pass
 
     @shopping_cart.mapping.post
     def recipe_to_cart(self, request: WSGIRequest, pk: int | str) -> Response:
@@ -258,18 +239,6 @@ class RecipeViewSet(ModelViewSet, AddDelViewMixin):
 
     @action(methods=("get",), detail=False)
     def download_shopping_cart(self, request: WSGIRequest) -> Response:
-        """Загружает файл *.txt со списком покупок.
-
-        Считает сумму ингредиентов в рецептах выбранных для покупки.
-        Возвращает текстовый файл со списком ингредиентов.
-        Вызов метода через url:  */recipes/download_shopping_cart/.
-
-        Args:
-            request (WSGIRequest): Объект запроса..
-
-        Returns:
-            Responce: Ответ с текстовым файлом.
-        """
         user = self.request.user
         if not user.carts.exists():
             return Response(status=HTTP_400_BAD_REQUEST)

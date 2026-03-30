@@ -1,0 +1,34 @@
+{{- if .Values.backend.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "foodgram.backendFullname" . }}
+  namespace: {{ include "foodgram.namespace" . }}
+  labels:
+    {{- include "foodgram.labels" . | nindent 4 }}
+    component: backend
+spec:
+  replicas: {{ .Values.backend.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "foodgram.componentLabels" (dict "component" "backend" "Values" .Values "Release" .Release "Chart" .Chart) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "foodgram.componentLabels" (dict "component" "backend" "Values" .Values "Release" .Release "Chart" .Chart) | nindent 8 }}
+    spec:
+      containers:
+        - name: backend
+          image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          command:
+            {{- toYaml .Values.backend.command | nindent 12 }}
+          args:
+            {{- toYaml .Values.backend.args | nindent 12 }}
+          envFrom:
+            {{- include "foodgram.envFrom" . | nindent 12 }}
+          env:
+            {{- include "foodgram.sharedEnv" . | nindent 12 }}
+          ports:
+            - containerPort: {{ .Values.backend.service.targetPort }}
+{{- end }}

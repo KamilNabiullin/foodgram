@@ -1,0 +1,5 @@
+secret:
+  password: foodgram-redis-password
+
+service:
+  type: LoadBalancer

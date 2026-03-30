@@ -1,0 +1,40 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: django-migrate
+  namespace: foodgram
+  labels:
+    app: foodgram
+    component: backend
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app: foodgram
+        component: backend
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: kamilnabiullin/foodgram-backend:latest
+          command:
+            - sh
+            - -c
+            - >
+              until nc -z postgres 5432;
+              do echo "waiting for postgres";
+              sleep 2;
+              done;
+              python manage.py migrate
+          envFrom:
+            - configMapRef:
+                name: backend-config
+            - secretRef:
+                name: db-secret
+          env:
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: db-secret
+                  key: POSTGRES_DB

@@ -1,0 +1,28 @@
+auth:
+  username: foodgram
+  password: change-me
+  existingPasswordSecret: ""
+  existingSecretPasswordKey: password
+  erlangCookie: change-me-cookie
+
+service:
+  type: LoadBalancer
+  ports:
+    amqp: 5672
+    manager: 15672
+
+persistence:
+  enabled: true
+  size: 1Gi
+
+ingress:
+  enabled: false
+
+clustering:
+  enabled: false
+
+managementPlugin:
+  enabled: true
+
+loadDefinition:
+  enabled: false

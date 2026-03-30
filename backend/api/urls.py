@@ -3,6 +3,8 @@ from api.views import (
     IngredientViewSet,
     RecipeViewSet,
     TagViewSet,
+    TaskDetailAPIView,
+    TaskTriggerAPIView,
     UserViewSet,
 )
 from django.urls import include, path
@@ -12,8 +14,6 @@ app_name = "api"
 
 
 class RuDefaultRouter(DefaultRouter):
-    """Показывает описание главной страницы API на русском языке."""
-
     APIRootView = BaseAPIRootView
 
 
@@ -26,4 +26,6 @@ router.register("users", UserViewSet, "users")
 urlpatterns = (
     path("", include(router.urls)),
     path("auth/", include("djoser.urls.authtoken")),
+    path("tasks/", TaskTriggerAPIView.as_view(), name="tasks-trigger"),
+    path("tasks/<str:task_id>/", TaskDetailAPIView.as_view(), name="tasks-detail"),
 )
